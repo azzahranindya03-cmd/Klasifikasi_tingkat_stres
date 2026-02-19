@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Stress Level Prediction</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #ea66ba 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .card-header {
+            background: linear-gradient(135deg, #ea66ba 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+        }
+        .form-label {
+            font-weight: 600;
+            color: #495057;
+        }
+        .btn-predict {
+            background: linear-gradient(135deg, #ea66ba 0%, #764ba2 100%);
+            border: none;
+            padding: 12px 40px;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+        .btn-predict:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        .result-card {
+            margin-top: 20px;
+            border-left: 5px solid;
+        }
+        .stress-low {
+            border-color: #28a745;
+            background-color: #d4edda;
+        }
+        .stress-moderate {
+            border-color: #ff078f;
+            background-color: #e67fb7;
+        }
+        .stress-high {
+            border-color: #c00101;
+            background-color: #d76e77;
+        }
+        .probability-bar {
+            height: 30px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            transition: width 0.5s ease;
+        }
+        .prob-low { background-color: #28a745; }
+        .prob-moderate { background-color: #ff078f; }
+        .prob-high { background-color: #dc3545; }
+        .input-group-text {
+            background-color: #e9ecef;
+            font-weight: 500;
+        }
+        .spinner-border {
+            display: none;
+        }
+        .loading .spinner-border {
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="card-header text-center">
+                <h2><i class="fas fa-brain"></i> Student Stress Level Prediction</h2>
+                <p class="mb-0">Prediksi tingkat stress berdasarkan gaya hidup mahasiswa</p>
+            </div>
+            <div class="card-body p-4">
+                {% if not models_loaded %}
+                <div class="alert alert-danger" role="alert">
+                    <i class="fas fa-exclamation-triangle"></i> 
+                    <strong>Error:</strong> Model files not found! Please ensure rf_model.pkl, nb_model.pkl, and scaler.pkl are in the project directory.
+                </div>
+                {% endif %}
+                <form id="predictionForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="study_hours" class="form-label">
+                                <i class="fas fa-book"></i> Study Hours Per Day
+                            </label>
+                            <input type="number" step="0.1" min="0" max="24" class="form-control" 
+                                   id="study_hours" name="study_hours" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="extracurricular_hours" class="form-label">
+                                <i class="fas fa-futbol"></i> Extracurricular Hours Per Day
+                            </label>
+                            <input type="number" step="0.1" min="0" max="24" class="form-control" 
+                                   id="extracurricular_hours" name="extracurricular_hours" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="sleep_hours" class="form-label">
+                                <i class="fas fa-bed"></i> Sleep Hours Per Day
+                            </label>
+                            <input type="number" step="0.1" min="0" max="24" class="form-control" 
+                                   id="sleep_hours" name="sleep_hours" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="social_hours" class="form-label">
+                                <i class="fas fa-users"></i> Social Hours Per Day
+                            </label>
+                            <input type="number" step="0.1" min="0" max="24" class="form-control" 
+                                   id="social_hours" name="social_hours" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="physical_activity_hours" class="form-label">
+                                <i class="fas fa-running"></i> Physical Activity Hours Per Day
+                            </label>
+                            <input type="number" step="0.1" min="0" max="24" class="form-control" 
+                                   id="physical_activity_hours" name="physical_activity_hours" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="gpa" class="form-label">
+                                <i class="fas fa-graduation-cap"></i> GPA
+                            </label>
+                            <input type="number" step="0.01" min="0" max="4" class="form-control" 
+                                   id="gpa" name="gpa" required>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label for="method" class="form-label">
+                            <i class="fas fa-cog"></i> Prediction Method
+                        </label>
+                        <select class="form-select" id="method" name="method" required>
+                            <option value="random_forest">Random Forest</option>
+                            <option value="naive_bayes">Naive Bayes</option>
+                        </select>
+                    </div>
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-predict btn-primary btn-lg" {% if not models_loaded %}disabled{% endif %}>
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                            <i class="fas fa-chart-line"></i> Predict Stress Level
+                        </button>
+                    </div>
+                </form>
+                <div id="resultContainer"></div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('predictionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const form = e.target;
+            const button = form.querySelector('button[type="submit"]');
+            const resultContainer = document.getElementById('resultContainer');
+            
+            // Show loading state
+            button.classList.add('loading');
+            button.disabled = true;
+            resultContainer.innerHTML = '';
+            
+            try {
+                const formData = new FormData(form);
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    resultContainer.innerHTML = `
+    <div class="alert alert-danger mt-3">
+        <i class="fas fa-exclamation-circle"></i> ${data.error}
+    </div>
+`;
+                } else {
+                    displayResult(data);
+                }
+            } catch (error) {
+                resultContainer.innerHTML = `
+    <div class="alert alert-danger mt-3">
+        <i class="fas fa-exclamation-circle"></i> An error occurred: ${error.message}
+    </div>
+`;
+            } finally {
+                button.classList.remove('loading');
+                button.disabled = false;
+            }
+        });
+        function displayResult(data) {
+
+            const resultContainer = document.getElementById('resultContainer');
+            
+            const low = data.probabilities?.Low ?? 0;
+            const moderate = data.probabilities?.Moderate ?? 0;
+            const high = data.probabilities?.High ?? 0;
+
+            const stressClass = `stress-${data.prediction_label.toLowerCase()}`;
+
+            let icon = '';
+            if (data.prediction_label === 'Low') {
+            icon = '<i class="fas fa-smile text-success"></i>';
+            } else if (data.prediction_label === 'Moderate') {
+            icon = '<i class="fas fa-meh text-warning"></i>';
+            } else {
+            icon = '<i class="fas fa-frown text-danger"></i>';
+            }
+
+            resultContainer.innerHTML = `
+                <div class="card result-card ${stressClass}">
+                    <div class="card-body">
+
+                        <h4>${icon} Prediction Result</h4>
+
+                        <p><strong>Model Used:</strong> ${data.model}</p>
+
+                        <h3 class="text-center my-3">
+                            Stress Level: 
+                            <span class="badge bg-primary">${data.prediction_label}</span>
+                        </h3>
+
+                        <h5 class="mt-4">Probability Distribution:</h5>
+
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between">
+                                <span>Low</span>
+                                <span>${low}%</span>
+                            </div>
+                            <div class="probability-bar prob-low" style="width:${low}%">
+                                ${low}%
+                            </div>
+                        </div>
+
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between">
+                                <span>Moderate</span>
+                               <span>${moderate}%</span>
+                            </div>
+                            <div class="probability-bar prob-moderate" style="width:${moderate}%">
+                                ${moderate}%
+                            </div>
+                        </div>
+
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between">
+                                <span>High</span>
+                                <span>${high}%</span>
+                            </div>
+                            <div class="probability-bar prob-high" style="width:${high}%">
+                                ${high}%
+                            </div>
+                        </div>
+
+                        <div class="mt-4">
+                            <h6>Input Summary:</h6>
+                            <ul class="list-unstyled">
+                                <li>Study Hours: ${data.input_data.study_hours}</li>
+                                <li>Extracurricular Hours: ${data.input_data.extracurricular_hours}</li>
+                                <li>Sleep Hours: ${data.input_data.sleep_hours}</li>
+                                <li>Social Hours: ${data.input_data.social_hours}</li>
+                                <li>Physical Activity Hours: ${data.input_data.physical_activity_hours}</li>
+                                <li>GPA: ${data.input_data.gpa}</li>
+                            </ul>
+                        </div>
+
+                        ${Array.isArray(data.recommendations) ? `
+                            <div class="mt-4">
+                                <h6>Rekomendasi:</h6>
+                                <ul>
+                                    ${data.recommendations.map(r => `<li>${r}</li>`).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
